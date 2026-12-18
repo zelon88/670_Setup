@@ -38,4 +38,6 @@ bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/heal-670.sh" --undo || true
 bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/hide-nvk.sh" --undo || true
 # Same for nouveau's VA-API driver (hide-va.sh).
 bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/hide-va.sh" --undo || true
+# The patched nouveau (nouveau-lut.sh), if it was installed.
+bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/nouveau-lut.sh" --undo || true
 echo "Done. Reboot to finish."

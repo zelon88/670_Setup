@@ -6,8 +6,9 @@ NVIDIA's 570 driver, in one X11 desktop (Lubuntu 24.04, LXQt, SDDM, kernel
 desktop: X copies it over with reverse PRIME ("Sink Output").
 
 Each script explains itself in its first lines. Scripts marked *sudo*
-change the system. `fw.sh`, `hide-nvk.sh`, `hide-va.sh`, `keep-1908.sh` and
-`heal-670.sh` take `--undo`, and `undo-gpu.sh` undoes everything except the kernel.
+change the system. `fw.sh`, `hide-nvk.sh`, `hide-va.sh`, `keep-1908.sh`,
+`nouveau-lut.sh` and `heal-670.sh` take `--undo`, and `undo-gpu.sh` undoes
+everything except the kernel.
 
 ## Setup, in order
 
@@ -18,6 +19,7 @@ change the system. `fw.sh`, `hide-nvk.sh`, `hide-va.sh`, `keep-1908.sh` and
 | `kernel.sh` *(sudo)* | Ubuntu's current 6.8 kernel, and checks that the NVIDIA and it87 DKMS modules build for it |
 | `fw.sh` *(sudo)* | nouveau runs NVIDIA's context-switch firmware on the 670 (needs `firmware/`, see below) |
 | `keep-1908.sh` *(sudo)* | forces the 670's DVI-D port on at boot, with the Dell 1908FP's EDID (`dell-1908fp.edid`) |
+| `nouveau-lut.sh` *(sudo)* | a patched nouveau (DKMS) that keeps the 670's color tables in one piece of memory: fixes washed-out 670 monitors (see below) |
 | `heal-670.sh --install` | gives a 670 monitor its picture back automatically when X drops it (see below) |
 | `undo-gpu.sh` *(sudo)* | puts everything back the way nvidia-installer left it |
 
@@ -58,6 +60,18 @@ players load when they look for hardware decoding), `fstab-fix.py`.
   and back, which makes X rebuild the buffer and give every monitor a fresh id.
   Then it repaints. `heal-670.sh --install` does this automatically.
   `xserver-issue.md` is a draft bug report for X, with an untested fix.
+- **A 670 monitor can wash out** (grayish blacks, a purple ring in the
+  wallpaper's glow) and switch back and forth as the mouse pointer moves.
+  Screenshots look right, and so do X's and the kernel's color tables. The
+  card shows each monitor through a color table that nouveau keeps in two
+  buffers in the card's memory. It flips to the other buffer whenever what
+  the monitor shows on top changes, the pointer included. nouveau never asks
+  for those buffers to be in one piece, and one that lands split has no
+  single address: the monitor then reads its colors from garbage. Kernel 6.8
+  (and upstream) has the bug. `nouveau-lut.sh` installs nouveau with
+  `nouveau-lut/lut-contig.patch`, built by DKMS from Ubuntu's own nouveau
+  source for each 6.8 kernel. Its kernel hook builds it for new kernels
+  (fetching ~260 MB of source) and never fails an upgrade.
 
 ## Not in the repo
 
@@ -67,6 +81,9 @@ players load when they look for hardware decoding), `fstab-fix.py`.
   NVIDIA doesn't allow passing these files on.
 - Logs (`*.log`), the `backup-*` folders the sudo scripts write, and the
   `gpu-load` binary.
+- `nouveau-lut/src/`: Ubuntu's nouveau source for the running kernel, kept so
+  the first build needs no download. `nouveau-lut/prebuild.sh` fetches it from
+  Ubuntu's kernel git when it's missing.
 
 ## See also
 

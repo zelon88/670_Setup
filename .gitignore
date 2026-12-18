@@ -6,3 +6,5 @@ backup-*/
 __pycache__/
 # built from gpu-load.c
 gpu-load
+# Ubuntu's nouveau source, cached for nouveau-lut/prebuild.sh (it can fetch it)
+nouveau-lut/src/

@@ -33,6 +33,16 @@ grep -q 'it87/.*installed' <<<"$kdkms" || missing+=" it87"
 knewest="$(ls /boot/vmlinuz-* 2>/dev/null | sed 's|.*/vmlinuz-||' | sort -V | tail -1)"
 [[ "$knewest" == "$kver" ]] ||
     echo "        newest installed kernel is $knewest, but $kver is running (see kernel.log)"
+# nouveau-lut.sh: nouveau with the 670's color tables in one piece (washed-out monitors).
+klog="$(journalctl -k -b --no-pager -o cat 2>/dev/null | grep 'nouveau-lut:' || true)"
+if grep -q 'LUT buffers are kept' <<<"$klog"; then
+    split="$(grep -c 'was split' <<<"$klog" || true)"
+    verdict ok "nouveau keeps the 670's color tables in one piece (nouveau-lut.sh; $split came out split this boot and were fixed)"
+elif grep -q 'nouveau-lut/1.*: installed' <<<"$kdkms"; then
+    verdict no "nouveau-lut is installed for $kver, but this boot runs the stock nouveau: reboot"
+elif [[ -d /usr/src/nouveau-lut-1 ]]; then
+    verdict no "nouveau-lut isn't built for $kver, so the 670's monitors can wash out: sudo dkms install nouveau-lut/1 -k $kver (see /var/log/nouveau-lut.log)"
+fi
 
 echo "== X"
 providers="$(xrandr --listproviders 2>&1)"
