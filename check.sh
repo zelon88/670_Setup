@@ -35,8 +35,11 @@ knewest="$(ls /boot/vmlinuz-* 2>/dev/null | sed 's|.*/vmlinuz-||' | sort -V | ta
     echo "        newest installed kernel is $knewest, but $kver is running (see kernel.log)"
 # nouveau-lut.sh: nouveau leaves the 670's color table off for normal gamma (washed-out monitors).
 klog="$(journalctl -k -b --no-pager -o cat 2>/dev/null | grep 'nouveau-lut:' || true)"
-if grep -q 'a gamma ramp within one 8-bit step' <<<"$klog"; then
+if grep -q 'leaves the output LUT off (RFC version)' <<<"$klog"; then
+    verdict ok "nouveau leaves the 670's color table off while a monitor's gamma is normal (nouveau-lut.sh, the code sent upstream)"
+elif grep -q 'a gamma ramp within one 8-bit step' <<<"$klog"; then
     verdict ok "nouveau leaves the 670's color table off while a monitor's gamma is normal (nouveau-lut.sh)"
+    echo "        an older build than the patch in reports/: before sending it, sudo bash $HOME/Desktop/GTX670-setup/nouveau-lut.sh and reboot"
 elif grep -q 'LUT buffers are kept\|an identity gamma ramp' <<<"$klog"; then
     verdict no "this boot runs an old nouveau-lut patch, which doesn't stop the wash: sudo bash $HOME/Desktop/GTX670-setup/nouveau-lut.sh, then reboot"
 elif grep -q 'nouveau-lut/1.*: installed' <<<"$kdkms"; then

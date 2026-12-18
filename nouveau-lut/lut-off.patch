@@ -1,48 +1,52 @@
-drm/nouveau/kms/nv50-: switch the output LUT off for an identity ramp
+drm/nouveau/kms/nv50-: leave the output LUT off for an identity ramp
+
+The kit's build of the change sent upstream as an RFC (see
+../reports/1-nouveau-color-table/): the code is identical, plus one boot
+line, "nouveau-lut: ... (RFC version)", that check.sh looks for.
 
 The head shows its picture through the core channel's output LUT, which
-nouveau double-buffers: nv50_head_atomic_check_lut() flips to the other
-of the head's two LUT buffers and reloads the gamma ramp into it on every
-gamma change and on every change of the head's visible windows, the
-cursor appearing or leaving included.
+nouveau double-buffers: nv50_head_atomic_check_lut() loads the gamma ramp
+into the other of the head's two LUT buffers on every colour management
+change and on every change of the head's windows, the cursor entering or
+leaving included. On a GK104 driving three monitors, one of the two
+buffers on two of the heads shows wrong colours (washed out, a purple
+ring in dark gradients) though both hold the same identity ramp. Why is
+not known.
 
-Seen on a GK104 driving three monitors (Ubuntu 6.8.0-155): on two of its
-heads, one of the two buffers shows wrong colours, washed out with a
-false-colour ring in dark gradients, even though the same identity ramp
-is loaded into both.  Re-sending the very same ramp from X moves the
-wrong colours from one monitor to the other, and moving the pointer
-between them does the same.  Screenshots, X's ramps and the GAMMA_LUT
-blobs are all correct, and both buffers are contiguous in VRAM.  Why one
-buffer shows wrong colours is not known.
+An identity ramp changes nothing, so on heads that can run without an
+output LUT (no olut_identity) it is switched off instead of loaded, once
+the ramp's size has been checked: every entry within one 8-bit step
+(0x101) of the identity line counts, because X sends a 256-level
+staircase up to 0.83 of a step off it. Other ramps load as before.
 
-An identity ramp, which is what X loads unless something sets a
-brightness or colour correction, changes nothing.  X builds it from a
-256-entry colormap, so it reaches the kernel as a staircase of 1024
-entries in 256 levels, up to 213 (0.83 of an 8-bit step) off the
-straight line: count a ramp as identity when every entry is within one
-8-bit step (0x101) of it.  On heads that can run
-without an output LUT (no olut_identity), switch it off instead of
-loading it, so neither buffer is read.  A ramp that isn't identity is
-loaded as before.
-
-Applies to Ubuntu's 6.8.0-155.155 kernel source (identical head.c in v6.8).
+Applies to Ubuntu's 6.8.0-155.155 kernel source.
 
 --- a/drivers/gpu/drm/nouveau/dispnv50/head.c
 +++ b/drivers/gpu/drm/nouveau/dispnv50/head.c
-@@ -221,6 +221,32 @@
+@@ -30,6 +30,8 @@
+ #include <nvif/event.h>
+ #include <nvif/cl0046.h>
+ 
++#include <linux/math.h>
++
+ #include <drm/drm_atomic.h>
+ #include <drm/drm_atomic_helper.h>
+ #include <drm/drm_vblank.h>
+@@ -221,6 +223,33 @@
  	asyh->set.view = true;
  }
  
 +/*
-+ * Whether a gamma ramp changes nothing: every entry within one 8-bit step
-+ * of the straight line from 0 to 0xffff.  X sends a 256-level staircase
-+ * (each level 4 times over 1024 entries), up to 0.83 of a step off it.
++ * Whether every entry of a gamma ramp is within one 8-bit step of the
++ * identity line.  X builds its ramp from a 256-entry colormap, so even its
++ * identity ramp reaches us as a staircase, up to 0.83 of a step off.
 + */
 +static bool
-+nv50_head_lut_is_identity(struct drm_property_blob *blob)
++nv50_head_lut_is_identity(const struct drm_property_blob *blob)
 +{
 +	const struct drm_color_lut *lut = blob->data;
-+	int size = drm_color_lut_size(blob), i;
++	int size = drm_color_lut_size(blob);
++	int i;
 +
 +	if (size < 2)
 +		return false;
@@ -50,9 +54,9 @@ Applies to Ubuntu's 6.8.0-155.155 kernel source (identical head.c in v6.8).
 +	for (i = 0; i < size; i++) {
 +		int want = DIV_ROUND_CLOSEST(i * 0xffff, size - 1);
 +
-+		if (abs(lut[i].red   - want) > 0x101 ||
++		if (abs(lut[i].red - want) > 0x101 ||
 +		    abs(lut[i].green - want) > 0x101 ||
-+		    abs(lut[i].blue  - want) > 0x101)
++		    abs(lut[i].blue - want) > 0x101)
 +			return false;
 +	}
 +
@@ -62,34 +66,30 @@ Applies to Ubuntu's 6.8.0-155.155 kernel source (identical head.c in v6.8).
  static int
  nv50_head_atomic_check_lut(struct nv50_head *head,
  			   struct nv50_head_atom *asyh)
-@@ -258,6 +284,22 @@
- 		}
+@@ -273,6 +302,18 @@
+ 			  size, crtc->base.id, crtc->name);
+ 		return -EINVAL;
  	}
- 
-+	/* An identity ramp changes nothing, so where the head can run
-+	 * without an output LUT, switch it off rather than load one.
-+	 *
-+	 * On a GK104 driving three monitors, two of its heads showed
-+	 * washed-out colours, with false-colour rings in dark gradients,
-+	 * after every other load of an identity ramp: each load goes to
-+	 * the other of the head's two LUT buffers, and loads happen on
-+	 * every gamma change and every change of the head's visible
-+	 * windows, the cursor entering or leaving included.  Re-sending
-+	 * the very same ramp toggled it.  Why one buffer shows wrong
-+	 * colours is unknown; with the LUT off, neither is read.
++
++	/*
++	 * An identity ramp changes nothing: where the head can scan out
++	 * without an output LUT, leave it off rather than load the ramp into
++	 * the next of the head's two LUT buffers.
 +	 */
 +	if (olut && !head->func->olut_identity &&
-+	    nv50_head_lut_is_identity(olut))
-+		olut = NULL;
++	    nv50_head_lut_is_identity(olut)) {
++		asyh->olut.handle = 0;
++		return 0;
++	}
 +
- 	if (!olut) {
- 		if (!head->func->olut_identity) {
- 			asyh->olut.handle = 0;
-@@ -617,6 +659,7 @@
+ 	asyh->olut.handle = disp->core->chan.vram.handle;
+ 	asyh->olut.buffer = !asyh->olut.buffer;
+ 
+@@ -617,6 +658,7 @@
  				   head->func->olut_size);
  
  	if (head->func->olut_set) {
-+		pr_info_once("nouveau-lut: a gamma ramp within one 8-bit step of identity switches the output LUT off\n");
++		pr_info_once("nouveau-lut: a gamma ramp within one 8-bit step of identity leaves the output LUT off (RFC version)\n");
  		ret = nv50_lut_init(disp, &drm->client.mmu, &head->olut);
  		if (ret) {
  			nv50_head_destroy(crtc);

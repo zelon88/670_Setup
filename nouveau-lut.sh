@@ -114,7 +114,7 @@ case "$mod" in
     *.xz)  text="$(xz -dc "$mod" | strings)" ;;
     *)     text="$(strings "$mod")" ;;
 esac
-grep -q 'nouveau-lut: a gamma ramp within one 8-bit step' <<<"$text" ||
+grep -q 'leaves the output LUT off (RFC version)' <<<"$text" ||
     { log "stopped: $mod doesn't carry the patch"; exit 1; }
 
 for hook in "${HOOKS[@]}"; do
