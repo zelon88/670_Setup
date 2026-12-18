@@ -8,3 +8,6 @@ __pycache__/
 gpu-load
 # Ubuntu's nouveau source, cached for nouveau-lut/prebuild.sh (it can fetch it)
 nouveau-lut/src/
+
+# send-patch.sh output (your filled-in patch, downloaded checkpatch)
+reports/*/out/

@@ -1,0 +1,151 @@
+From bea13cfabffb1879b999a81c854d65de4d1af0af Mon Sep 17 00:00:00 2001
+From: YOUR NAME <you@example.com>
+Date: Fri, 18 Dec 2026 02:35:11 -0500
+Subject: [RFC PATCH] drm/nouveau/kms/nv50-: leave the output LUT off for an
+ identity ramp
+
+On a GK104 (GeForce GTX 670) driving three monitors, two of them keep
+switching to washed-out colours: blacks turn blue-grey and dark
+gradients get a purple ring.  The third monitor never does.  Screenshots,
+X's gamma ramps and the GAMMA_LUT blobs are all correct; only the picture
+the head scans out is wrong.
+
+nv50_head_atomic_check_lut() runs whenever colour management changes or
+the head's window state changes, the cursor entering or leaving the head
+included, and each run loads the gamma ramp into the other of the head's
+two output LUT buffers.  On the two affected heads, one of the two
+buffers shows wrong colours although both hold the same identity ramp:
+
+ - with the pointer parked away from both monitors, each run of
+   "xrandr --output HDMI-1-1 --brightness 1 --output DVI-D-1-1
+   --brightness 1", which loads the same identity ramp every time,
+   flips which of the two monitors shows the wrong colours;
+ - moving the pointer onto or off an affected monitor does the same.
+
+Why one buffer shows wrong colours is not known.  Both are allocated and
+written the same way, and neither allocation is split in VRAM.
+
+An identity ramp changes nothing, so neither buffer needs to be read.
+On heads that can scan out without an output LUT (no olut_identity),
+leave the LUT off when every entry of the ramp is within one 8-bit step
+(0x101) of the identity line.  The check runs after the size check, so
+a ramp of unsupported size is still rejected.  The tolerance is needed
+for X: it builds its 1024-entry ramp from a 256-entry colormap, so its
+identity ramp is a staircase up to 213 (0.83 of an 8-bit step) off the
+line.  amdgpu_dm treats a
+linear LUT as a bypass in the same way (__is_lut_linear()), within +/-1,
+which X's ramp does not meet.
+
+Any other ramp is loaded as before, so the wrong colours can still show
+while, for example, a night-light tool sets a non-identity ramp: this
+works around the problem rather than fixing its cause.
+
+The problem was traced, and this patch and message drafted, with the
+help of an AI coding assistant (Claude Opus 5.5); details below the ---.
+---
+RFC because the cause is unknown and this only works around it.  Hints
+on why one of a head's two LUT buffers would show wrong colours, or on
+how to read back what the head actually fetches, are welcome; I can run
+tests on this machine.
+
+Hardware: Gigabyte GeForce GTX 670 (GK104, 10de:1189, VBIOS
+80.04.31.00.58) with three monitors: Dell U2211H on DVI-I (never
+affected), Dell P2213 on HDMI through an HDMI-to-DVI cable (affected)
+and Dell 1908FP on DVI-D (affected).  X.Org 21.1.12 runs modesetting on
+the GTX 670 as a reverse-PRIME output sink for a GTX 1660 Ti on NVIDIA's
+proprietary driver.
+
+Testing: this change, applied to Ubuntu's 6.8.0-155 kernel (whose
+nv50_head_atomic_check_lut() is the same as in v7.4-rc7), stops the
+wrong colours on both affected monitors: neither the xrandr runs above
+nor moving the pointer brings them back.  On v7.4-rc7 it is build-tested
+only (x86_64 defconfig with nouveau as a module, W=1 and KCFLAGS=-W, no
+new warnings), and checkpatch.pl --strict is clean.  I can't boot a
+newer kernel on this machine, because the NVIDIA driver the other GPU
+needs doesn't build for it.  Not done: sparse, other architectures,
+other GPUs.
+
+No Fixes: tag, as the commit that introduced the problem is not known.
+
+AI assistance (Documentation/process/generated-content.rst): I worked
+with Claude Opus 5.5 (Anthropic) in Claude Code over several sessions.
+I reported the symptom, filmed it, noticed that a brightness tool moved
+the wrong colours, and ran every test on my machine.  Claude read the
+nouveau source and my logs, traced the problem to the LUT buffer flip,
+wrote the code and this message, and build-tested it on v7.4-rc7.  I
+have reviewed the patch and tested it as described above.
+
+ drivers/gpu/drm/nouveau/dispnv50/head.c | 41 +++++++++++++++++++++++++
+ 1 file changed, 41 insertions(+)
+
+diff --git a/drivers/gpu/drm/nouveau/dispnv50/head.c b/drivers/gpu/drm/nouveau/dispnv50/head.c
+index 6a3a93de0..8611cdfbf 100644
+--- a/drivers/gpu/drm/nouveau/dispnv50/head.c
++++ b/drivers/gpu/drm/nouveau/dispnv50/head.c
+@@ -30,6 +30,8 @@
+ #include <nvif/event.h>
+ #include <nvif/cl0046.h>
+ 
++#include <linux/math.h>
++
+ #include <drm/drm_atomic.h>
+ #include <drm/drm_atomic_helper.h>
+ #include <drm/drm_edid.h>
+@@ -221,6 +223,33 @@ nv50_head_atomic_check_view(struct nv50_head_atom *armh,
+ 	asyh->set.view = true;
+ }
+ 
++/*
++ * Whether every entry of a gamma ramp is within one 8-bit step of the
++ * identity line.  X builds its ramp from a 256-entry colormap, so even its
++ * identity ramp reaches us as a staircase, up to 0.83 of a step off.
++ */
++static bool
++nv50_head_lut_is_identity(const struct drm_property_blob *blob)
++{
++	const struct drm_color_lut *lut = blob->data;
++	int size = drm_color_lut_size(blob);
++	int i;
++
++	if (size < 2)
++		return false;
++
++	for (i = 0; i < size; i++) {
++		int want = DIV_ROUND_CLOSEST(i * 0xffff, size - 1);
++
++		if (abs(lut[i].red - want) > 0x101 ||
++		    abs(lut[i].green - want) > 0x101 ||
++		    abs(lut[i].blue - want) > 0x101)
++			return false;
++	}
++
++	return true;
++}
++
+ static int
+ nv50_head_atomic_check_lut(struct nv50_head *head,
+ 			   struct nv50_head_atom *asyh)
+@@ -273,6 +302,18 @@ nv50_head_atomic_check_lut(struct nv50_head *head,
+ 			  size, crtc->base.id, crtc->name);
+ 		return -EINVAL;
+ 	}
++
++	/*
++	 * An identity ramp changes nothing: where the head can scan out
++	 * without an output LUT, leave it off rather than load the ramp into
++	 * the next of the head's two LUT buffers.
++	 */
++	if (olut && !head->func->olut_identity &&
++	    nv50_head_lut_is_identity(olut)) {
++		asyh->olut.handle = 0;
++		return 0;
++	}
++
+ 	asyh->olut.handle = disp->core->chan.vram.handle;
+ 	asyh->olut.buffer = !asyh->olut.buffer;
+ 
+
+base-commit: 0c2bc7e77f8a46125d6da37a048612fe7dd4be24
+-- 
+2.43.0
+

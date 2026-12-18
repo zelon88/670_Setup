@@ -53,13 +53,13 @@ players load when they look for hardware decoding), `fstab-fix.py`.
 - **A 670 monitor can lose its picture** (black, white static near the mouse
   pointer, windows invisible) when another of the 670's monitors gets re-set:
   at login, in Monitor Settings, or with xrandr. That's a bug in X's
-  modesetting driver (xserver 21.1, still in upstream master). With reverse
-  PRIME, every monitor on the 670 gets its own framebuffer id for one shared
-  buffer, and re-setting a monitor deletes the newest id, even when another
-  monitor is showing it. `heal-670.sh` switches that monitor to a narrower mode
+  modesetting driver (xserver 21.1; upstream's main branch fixed half of it in
+  febc30a7). With reverse PRIME, every monitor on the 670 gets its own
+  framebuffer id for one shared buffer, and re-setting a monitor deletes the
+  newest id, even when another monitor is showing it. `heal-670.sh` switches that monitor to a narrower mode
   and back, which makes X rebuild the buffer and give every monitor a fresh id.
   Then it repaints. `heal-670.sh --install` does this automatically.
-  `xserver-issue.md` is a draft bug report for X, with an untested fix.
+  The bug report for X, with an untested fix, is in `reports/` (see below).
 - **A 670 monitor can wash out** (grayish blacks, a purple ring in the
   wallpaper's glow) and switch back and forth as the mouse pointer moves.
   Screenshots look right, and so do X's and the kernel's color tables. The
@@ -88,6 +88,13 @@ players load when they look for hardware decoding), `fstab-fix.py`.
 - `nouveau-lut/src/`: Ubuntu's nouveau source for the running kernel, kept so
   the first build needs no download. `nouveau-lut/prebuild.sh` fetches it from
   Ubuntu's kernel git when it's missing.
+
+## Upstream reports
+
+`reports/` holds the write-ups that send these bugs upstream, to nouveau, the
+kernel and X.org: an RFC patch for the washed-out monitors, plus issues and
+comments for the others. `reports/README.md` says where each goes and in what
+order.
 
 ## See also
 
