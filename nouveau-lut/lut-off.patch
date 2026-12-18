@@ -16,7 +16,11 @@ blobs are all correct, and both buffers are contiguous in VRAM.  Why one
 buffer shows wrong colours is not known.
 
 An identity ramp, which is what X loads unless something sets a
-brightness or colour correction, changes nothing.  On heads that can run
+brightness or colour correction, changes nothing.  X builds it from a
+256-entry colormap, so it reaches the kernel as a staircase of 1024
+entries in 256 levels, up to 213 (0.83 of an 8-bit step) off the
+straight line: count a ramp as identity when every entry is within one
+8-bit step (0x101) of it.  On heads that can run
 without an output LUT (no olut_identity), switch it off instead of
 loading it, so neither buffer is read.  A ramp that isn't identity is
 loaded as before.
@@ -30,9 +34,9 @@ Applies to Ubuntu's 6.8.0-155.155 kernel source (identical head.c in v6.8).
  }
  
 +/*
-+ * Whether a gamma ramp changes nothing: every entry within half an 8-bit
-+ * step of the straight line from 0 to 0xffff.  X's default ramp (i << 6,
-+ * ending at 0xffc0) counts, so does a ramp scaled to end at 0xffff.
++ * Whether a gamma ramp changes nothing: every entry within one 8-bit step
++ * of the straight line from 0 to 0xffff.  X sends a 256-level staircase
++ * (each level 4 times over 1024 entries), up to 0.83 of a step off it.
 + */
 +static bool
 +nv50_head_lut_is_identity(struct drm_property_blob *blob)
@@ -46,9 +50,9 @@ Applies to Ubuntu's 6.8.0-155.155 kernel source (identical head.c in v6.8).
 +	for (i = 0; i < size; i++) {
 +		int want = DIV_ROUND_CLOSEST(i * 0xffff, size - 1);
 +
-+		if (abs(lut[i].red   - want) > 0x80 ||
-+		    abs(lut[i].green - want) > 0x80 ||
-+		    abs(lut[i].blue  - want) > 0x80)
++		if (abs(lut[i].red   - want) > 0x101 ||
++		    abs(lut[i].green - want) > 0x101 ||
++		    abs(lut[i].blue  - want) > 0x101)
 +			return false;
 +	}
 +
@@ -85,7 +89,7 @@ Applies to Ubuntu's 6.8.0-155.155 kernel source (identical head.c in v6.8).
  				   head->func->olut_size);
  
  	if (head->func->olut_set) {
-+		pr_info_once("nouveau-lut: an identity gamma ramp switches the output LUT off\n");
++		pr_info_once("nouveau-lut: a gamma ramp within one 8-bit step of identity switches the output LUT off\n");
  		ret = nv50_lut_init(disp, &drm->client.mmu, &head->olut);
  		if (ret) {
  			nv50_head_destroy(crtc);

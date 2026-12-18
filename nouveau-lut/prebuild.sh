@@ -48,7 +48,7 @@ fi
 
 patch -d nouveau -p5 --forward --batch --quiet < lut-off.patch ||
     fail "lut-off.patch doesn't apply to $tag"
-grep -q 'nouveau-lut: an identity gamma ramp' nouveau/dispnv50/head.c ||
+grep -q 'nouveau-lut: a gamma ramp within one 8-bit step' nouveau/dispnv50/head.c ||
     fail "the patch didn't land in head.c"
 trap - ERR
 echo "prebuild.sh: $tag patched (lut-off.patch)"
