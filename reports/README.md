@@ -7,7 +7,7 @@ at the top saying where it goes.
 | # | Bug | Goes to | Files | Ready? |
 |---|---|---|---|---|
 | 1 | Two 670 monitors wash out (purple ring) | nouveau GitLab issue (posted: #531), then an RFC patch by email to the dri-devel and nouveau lists | `1-nouveau-color-table/` | After the test in step 1 below |
-| 2 | A 670 monitor goes black when another one is re-set | X.org GitLab issue | `2-xserver-reverse-prime/issue.md` | Yes |
+| 2 | A 670 monitor goes black when another one is re-set | X.org GitLab issue (posted: #1965) | `2-xserver-reverse-prime/issue.md` | Yes |
 | 3 | The 1908FP on DVI-D isn't detected | Comment on nouveau issue #507 (same bug, GTX 660) | `3-nouveau-dvi-hotplug/comment-507.md` | Yes; a VBIOS dump makes it better |
 | 4 | A second 3D program on the 670 kills X's channel | Comment on nouveau issue #518 (same failure, GTX 660) | `4-nouveau-two-contexts/comment-518.md` | Yes |
 
@@ -82,6 +82,7 @@ developers the least time.
    https://lore.kernel.org/dri-devel/. Add that link as a comment on your
    GitLab issue.
 5. **Post `2-xserver-reverse-prime/issue.md`** on the X.org GitLab.
+   **Done: #1965.**
 6. **Post the two comments**, 3 and 4. For 3, the note at the top shows the
    one command that dumps the VBIOS to attach.
 

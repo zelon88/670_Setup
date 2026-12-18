@@ -1,4 +1,6 @@
-<!-- Post at: https://gitlab.freedesktop.org/xorg/xserver/-/issues/new
+<!-- POSTED 2026-12-18 as xserver #1965:
+     https://gitlab.freedesktop.org/xorg/xserver/-/issues/1965
+     Post at: https://gitlab.freedesktop.org/xorg/xserver/-/issues/new
      (needs a gitlab.freedesktop.org account; X.org takes no issues on GitHub).
      Title: the "# " line below, without the "# ".
      Description: everything from "## Setup" to the end.
