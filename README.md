@@ -19,7 +19,7 @@ everything except the kernel.
 | `kernel.sh` *(sudo)* | Ubuntu's current 6.8 kernel, and checks that the NVIDIA and it87 DKMS modules build for it |
 | `fw.sh` *(sudo)* | nouveau runs NVIDIA's context-switch firmware on the 670 (needs `firmware/`, see below) |
 | `keep-1908.sh` *(sudo)* | forces the 670's DVI-D port on at boot, with the Dell 1908FP's EDID (`dell-1908fp.edid`) |
-| `nouveau-lut.sh` *(sudo)* | a patched nouveau (DKMS) that keeps the 670's color tables in one piece of memory: fixes washed-out 670 monitors (see below) |
+| `nouveau-lut.sh` *(sudo)* | a patched nouveau (DKMS) that leaves the 670's color table off while gamma is normal: fixes washed-out 670 monitors (see below) |
 | `heal-670.sh --install` | gives a 670 monitor its picture back automatically when X drops it (see below) |
 | `undo-gpu.sh` *(sudo)* | puts everything back the way nvidia-installer left it |
 
@@ -64,14 +64,18 @@ players load when they look for hardware decoding), `fstab-fix.py`.
   wallpaper's glow) and switch back and forth as the mouse pointer moves.
   Screenshots look right, and so do X's and the kernel's color tables. The
   card shows each monitor through a color table that nouveau keeps in two
-  buffers in the card's memory. It flips to the other buffer whenever what
-  the monitor shows on top changes, the pointer included. nouveau never asks
-  for those buffers to be in one piece, and one that lands split has no
-  single address: the monitor then reads its colors from garbage. Kernel 6.8
-  (and upstream) has the bug. `nouveau-lut.sh` installs nouveau with
-  `nouveau-lut/lut-contig.patch`, built by DKMS from Ubuntu's own nouveau
-  source for each 6.8 kernel. Its kernel hook builds it for new kernels
-  (fetching ~260 MB of source) and never fails an upgrade.
+  buffers in the card's memory. It reloads the table into the other buffer
+  on every gamma change and whenever what the monitor shows on top changes,
+  the pointer included. On two of the 670's three monitors one buffer shows
+  wrong colors; resending the very same table with `xrandr --brightness 1`
+  moves the ring from one monitor to the other. Why is unknown (the buffers
+  are in one piece of memory). `nouveau-lut.sh` installs nouveau with
+  `nouveau-lut/lut-off.patch`, which switches the card's table off while
+  gamma is normal, built by DKMS from Ubuntu's own nouveau source for each
+  6.8 kernel. A brightness or night-light app that changes gamma turns the
+  table back on, and the wash can return while it does. The kernel hook
+  builds the module for new kernels (fetching ~260 MB of source) and never
+  fails an upgrade.
 
 ## Not in the repo
 

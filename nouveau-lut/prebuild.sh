@@ -1,7 +1,7 @@
 #!/bin/bash
 # DKMS runs this before each build of nouveau-lut (PRE_BUILD in dkms.conf),
 # in its build directory, with the target kernel as $1. It puts Ubuntu's own
-# nouveau source for that kernel in ./nouveau and applies lut-contig.patch.
+# nouveau source for that kernel in ./nouveau and applies lut-off.patch.
 #
 # The source comes from src/Ubuntu-<version>.tar.gz when the kit had it
 # (nouveau-lut.sh copies it), else from Ubuntu's kernel git at the tag
@@ -44,11 +44,11 @@ else
     rm -rf "$tmp"
     tmp=""
 fi
-[[ -f nouveau/Kbuild && -f nouveau/dispnv50/lut.c ]] || fail "$tag has no nouveau source"
+[[ -f nouveau/Kbuild && -f nouveau/dispnv50/head.c ]] || fail "$tag has no nouveau source"
 
-patch -d nouveau -p5 --forward --batch --quiet < lut-contig.patch ||
-    fail "lut-contig.patch doesn't apply to $tag"
-grep -q 'nouveau-lut: LUT buffers are kept' nouveau/dispnv50/lut.c ||
-    fail "the patch didn't land in lut.c"
+patch -d nouveau -p5 --forward --batch --quiet < lut-off.patch ||
+    fail "lut-off.patch doesn't apply to $tag"
+grep -q 'nouveau-lut: an identity gamma ramp' nouveau/dispnv50/head.c ||
+    fail "the patch didn't land in head.c"
 trap - ERR
-echo "prebuild.sh: $tag patched (lut-contig.patch)"
+echo "prebuild.sh: $tag patched (lut-off.patch)"

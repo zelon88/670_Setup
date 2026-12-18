@@ -1,23 +1,24 @@
 #!/bin/bash
-# Fixes the washed-out monitors on the GTX 670: installs nouveau with its color
-# tables (LUTs) kept in one piece of video memory, built by DKMS from Ubuntu's
-# own nouveau source plus nouveau-lut/lut-contig.patch.
+# Fixes the washed-out monitors on the GTX 670: installs nouveau that leaves the
+# card's color table (LUT) off while a monitor's gamma is the normal one,
+# built by DKMS from Ubuntu's own nouveau source plus nouveau-lut/lut-off.patch.
 #
 #   sudo bash ~/Desktop/GTX670-setup/nouveau-lut.sh          install, then reboot
 #   sudo bash ~/Desktop/GTX670-setup/nouveau-lut.sh --undo   remove, then reboot
 #
 # Why: the 670 shows each monitor through a color table that nouveau keeps in
-# two buffers in the card's memory, flipping to the other one on every change
-# of what the monitor shows on top, the mouse pointer included. It never asks
-# for those buffers to be in one piece. A buffer that lands split has no
-# single address, so nouveau hands the card ~0 and the monitor reads its
-# colors from garbage. On 2026-12-17/18 that hit one buffer each on the 22" P2213
-# (HDMI-1-1) and the 19" 1908FP (DVI-D-1-1): both washed out, with a purple
-# ring in the wallpaper's glow, and flipped back and forth as the pointer
-# moved. Screenshots, X's and the kernel's color tables were all correct.
-# The patch keeps nouveau's allocation as it was, and only when a buffer
-# comes out split does it replace it with one piece and log
-# "nouveau-lut: a 8200-byte LUT buffer was split".
+# two buffers in the card's memory. It reloads the table into the other buffer
+# on every gamma change and every change of what the monitor shows on top, the
+# mouse pointer included. On the 22" P2213 (HDMI-1-1) and the 19" 1908FP
+# (DVI-D-1-1) one of the two buffers shows wrong colors: washed out, with a
+# purple ring in the wallpaper's glow. On 2026-12-18 resending the very same
+# table with xrandr moved the ring from one of those monitors to the other on
+# every run. Screenshots and X's and the kernel's tables are all correct, and
+# the buffers are in one piece of memory (an earlier patch checked), so why
+# one buffer goes wrong is unknown. X's normal table changes nothing, so the
+# patch switches the card's table off for it: neither buffer is read. A
+# brightness or night-light app that sets a different table still uses the
+# buffers, so the wash can come back while one is active.
 #
 # What it installs:
 #   /usr/src/nouveau-lut-1           DKMS package nouveau-lut/1 (nouveau-lut/)
@@ -88,7 +89,7 @@ if added; then
 fi
 rm -rf "$SRC"
 install -d "$SRC"
-install -m 644 "$HERE/nouveau-lut/dkms.conf" "$HERE/nouveau-lut/lut-contig.patch" "$SRC/"
+install -m 644 "$HERE/nouveau-lut/dkms.conf" "$HERE/nouveau-lut/lut-off.patch" "$SRC/"
 install -m 755 "$HERE/nouveau-lut/prebuild.sh" "$SRC/"
 if compgen -G "$HERE/nouveau-lut/src/*.tar.gz" >/dev/null; then
     install -d "$SRC/src"
@@ -113,7 +114,7 @@ case "$mod" in
     *.xz)  text="$(xz -dc "$mod" | strings)" ;;
     *)     text="$(strings "$mod")" ;;
 esac
-grep -q 'nouveau-lut: LUT buffers are kept' <<<"$text" ||
+grep -q 'nouveau-lut: an identity gamma ramp' <<<"$text" ||
     { log "stopped: $mod doesn't carry the patch"; exit 1; }
 
 for hook in "${HOOKS[@]}"; do
