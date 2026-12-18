@@ -6,7 +6,7 @@ at the top saying where it goes.
 
 | # | Bug | Goes to | Files | Ready? |
 |---|---|---|---|---|
-| 1 | Two 670 monitors wash out (purple ring) | nouveau GitLab issue, then an RFC patch by email to the dri-devel and nouveau lists | `1-nouveau-color-table/` | After the test in step 1 below |
+| 1 | Two 670 monitors wash out (purple ring) | nouveau GitLab issue (posted: #531), then an RFC patch by email to the dri-devel and nouveau lists | `1-nouveau-color-table/` | After the test in step 1 below |
 | 2 | A 670 monitor goes black when another one is re-set | X.org GitLab issue | `2-xserver-reverse-prime/issue.md` | Yes |
 | 3 | The 1908FP on DVI-D isn't detected | Comment on nouveau issue #507 (same bug, GTX 660) | `3-nouveau-dvi-hotplug/comment-507.md` | Yes; a VBIOS dump makes it better |
 | 4 | A second 3D program on the 670 kills X's channel | Comment on nouveau issue #518 (same failure, GTX 660) | `4-nouveau-two-contexts/comment-518.md` | Yes |
@@ -68,13 +68,14 @@ developers the least time.
    ```
    ffmpeg -i ~/Downloads/20261218_001129.mp4 -an -vf scale=1280:-2 -crf 28 ~/ring.mp4
    ```
-   Note the issue number GitLab gives it.
+   Note the issue number GitLab gives it. **Done: #531**, which
+   `send-patch.sh` now puts in the patch by itself.
 4. **Send the patch:**
    ```
    cd ~/Desktop/GTX670-setup/reports/1-nouveau-color-table
-   bash send-patch.sh --issue N           # prepares out/..., runs checkpatch
-   bash send-patch.sh --issue N --test    # mails it to you only: check it arrived intact
-   bash send-patch.sh --issue N --send    # mails the maintainers and both lists
+   bash send-patch.sh           # prepares out/..., runs checkpatch
+   bash send-patch.sh --test    # mails it to you only: check it arrived intact
+   bash send-patch.sh --send    # mails the maintainers and both lists
    ```
    It asks for your name, email and organisation each time, and git asks you
    to confirm before every email. Within minutes the patch shows up at

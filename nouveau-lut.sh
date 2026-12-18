@@ -77,7 +77,7 @@ for tool in dkms git patch dpkg-query; do
     command -v "$tool" >/dev/null || { log "stopped: $tool is missing"; exit 1; }
 done
 # The kit keeps nouveau out of the initramfs, so the module comes from the disk.
-if lsinitramfs "/boot/initrd.img-$KVER" 2>/dev/null | grep -q '/nouveau\.ko'; then
+if lsinitramfs "/boot/initrd.img-$KVER" 2>/dev/null | grep '/nouveau\.ko' >/dev/null; then
     log "stopped: nouveau is in the initramfs, so the stock one would load first (see install.sh)"
     exit 1
 fi

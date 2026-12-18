@@ -66,7 +66,7 @@ status()  {
 set_level() {  # set_level ID|none: nouveau reads the level as hex; "none" means boot speed
     printf '%s' "$1" > "$PSTATE"
 }
-valid_level() { levels | grep -qx "$1"; }
+valid_level() { levels | grep -x "$1" >/dev/null; }
 
 show() {
     echo "The GTX 670's speed levels ($PSTATE):"

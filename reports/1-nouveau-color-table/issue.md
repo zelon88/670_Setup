@@ -1,4 +1,6 @@
-<!-- Post at: https://gitlab.freedesktop.org/drm/nouveau/-/issues/new
+<!-- POSTED 2026-12-18 as nouveau #531:
+     https://gitlab.freedesktop.org/drm/nouveau/-/issues/531
+     Post at: https://gitlab.freedesktop.org/drm/nouveau/-/issues/new
      Title: the "# " line below, without the "# ".
      Description: everything from "## Hardware" to the end.
      Attach: a short clip or photo of the purple ring, e.g. trimmed from

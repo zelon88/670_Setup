@@ -92,7 +92,7 @@ command -v ddcutil >/dev/null || die "ddcutil isn't installed (sudo apt install 
 [[ -s "$EDID" ]] || die "$EDID is missing"
 # A stalled X channel on the 670 (after a second 3D program) can't draw a new monitor.
 if journalctl -b -k --no-pager -o cat 2>/dev/null |
-        grep -qE 'Xorg\[[0-9]+\].*(ILLEGAL_CLASS|nv50cal_space|killed)|ILLEGAL_CLASS ch [0-9]+ \[[0-9a-f]+ Xorg'; then
+        grep -E 'Xorg\[[0-9]+\].*(ILLEGAL_CLASS|nv50cal_space|killed)|ILLEGAL_CLASS ch [0-9]+ \[[0-9a-f]+ Xorg' >/dev/null; then
     die "X's channel on the 670 broke earlier this boot (check.sh shows it): reboot first"
 fi
 
@@ -113,10 +113,10 @@ sudo bash -c '
 log "$PORT is now $(cat "$status_file")"
 
 for _ in $(seq 10); do
-    xrandr | grep -q "^$XOUT connected" && break
+    xrandr | grep "^$XOUT connected" >/dev/null && break
     sleep 0.5
 done
-xrandr | grep -q "^$XOUT connected" || die "X doesn't show $XOUT as connected"
+xrandr | grep "^$XOUT connected" >/dev/null || die "X doesn't show $XOUT as connected"
 log "X sees $XOUT: $(xrandr | grep -A1 "^$XOUT" | tail -1 | xargs)"
 xrandr --output "$XOUT" --auto --right-of "$NEXT_TO" || die "xrandr couldn't turn $XOUT on"
 log "X sends a picture to $XOUT (right of $NEXT_TO). Look at the 1908FP now."

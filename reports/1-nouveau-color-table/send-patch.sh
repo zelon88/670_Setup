@@ -1,12 +1,13 @@
 #!/bin/bash
 # Prepares the nouveau RFC patch for you to send, and sends it when you ask.
 #
-#   bash send-patch.sh [--issue N]            prepare only: out/<patch>, checkpatch, the command
-#   bash send-patch.sh [--issue N] --test     prepare, then mail it to yourself only
-#   bash send-patch.sh [--issue N] --send     prepare, then mail it to the maintainers and lists
+#   bash send-patch.sh            prepare only: out/<patch>, checkpatch, the command
+#   bash send-patch.sh --test     prepare, then mail it to yourself only
+#   bash send-patch.sh --send     prepare, then mail it to the maintainers and lists
 #
-# --issue N adds "Closes: https://gitlab.freedesktop.org/drm/nouveau/-/issues/N"
-# (file issue.md on GitLab first to get N).
+# The patch gets "Closes: https://gitlab.freedesktop.org/drm/nouveau/-/issues/531",
+# the GitLab issue for this bug (issue.md, posted 2026-12-18). --issue N
+# names another issue instead, and --issue "" leaves the line out.
 #
 # It asks for your name, email and (optionally) organisation, puts them in the
 # From: line and adds your Signed-off-by: line. Only you can add that line:
@@ -27,13 +28,13 @@ CC=("dri-devel@lists.freedesktop.org" "nouveau@lists.freedesktop.org"
     "Maarten Lankhorst <maarten.lankhorst@linux.intel.com>"
     "Maxime Ripard <mripard@kernel.org>" "Thomas Zimmermann <tzimmermann@suse.de>")
 
-issue="" mode=prepare
+issue=531 mode=prepare
 while (($#)); do
     case "$1" in
-        --issue) issue="${2:?--issue needs a number}"; shift 2 ;;
+        --issue) (($# >= 2)) || { echo "--issue needs a number"; exit 2; }; issue="$2"; shift 2 ;;
         --test) mode=test; shift ;;
         --send) mode=send; shift ;;
-        *) sed -n '2,15p' "$0"; exit 2 ;;
+        *) sed -n '2,16p' "$0"; exit 2 ;;
     esac
 done
 [[ -z "$issue" || "$issue" =~ ^[0-9]+$ ]] || { echo "--issue takes the issue number, e.g. --issue 531"; exit 2; }
@@ -86,7 +87,7 @@ if [[ -n "${f:-}" ]]; then
 fi
 
 # The patch notes say this exact change was tested on this machine.
-if ! journalctl -k -b --no-pager -o cat 2>/dev/null | grep -q 'leaves the output LUT off (RFC version)'; then
+if ! journalctl -k -b --no-pager -o cat 2>/dev/null | grep 'leaves the output LUT off (RFC version)' >/dev/null; then
     echo
     echo "WARNING: this boot isn't running the RFC build of nouveau-lut, but the patch"
     echo "notes say this exact change was tested here. First run"

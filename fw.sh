@@ -82,7 +82,7 @@ grep -q 'nouveau.config=' /proc/cmdline &&
 # 3. nouveau must load from the disk, not the initramfs: the initramfs would
 #    have neither the firmware nor this option. install.sh made sure of that.
 for img in /boot/initrd.img-*; do
-    if lsinitramfs "$img" 2>/dev/null | grep -q '/nouveau\.ko'; then
+    if lsinitramfs "$img" 2>/dev/null | grep '/nouveau\.ko' >/dev/null; then
         echo "STOP  $img contains nouveau; that boot wouldn't see the firmware." >&2
         echo "      Take nouveau out of the initramfs first (see install.sh)." >&2
         exit 1

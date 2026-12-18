@@ -32,9 +32,8 @@ leave the LUT off when every entry of the ramp is within one 8-bit step
 a ramp of unsupported size is still rejected.  The tolerance is needed
 for X: it builds its 1024-entry ramp from a 256-entry colormap, so its
 identity ramp is a staircase up to 213 (0.83 of an 8-bit step) off the
-line.  amdgpu_dm treats a
-linear LUT as a bypass in the same way (__is_lut_linear()), within +/-1,
-which X's ramp does not meet.
+line.  amdgpu_dm treats a linear LUT as a bypass in the same way
+(__is_lut_linear()), within +/-1, which X's ramp does not meet.
 
 Any other ramp is loaded as before, so the wrong colours can still show
 while, for example, a night-light tool sets a non-identity ramp: this

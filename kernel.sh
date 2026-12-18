@@ -94,7 +94,7 @@ modinfo -k "$target" nouveau >/dev/null 2>&1 || problems+=("$target has no nouve
 initrd="/boot/initrd.img-$target"
 if [[ ! -e "$initrd" ]]; then
     problems+=("$initrd is missing")
-elif lsinitramfs "$initrd" 2>/dev/null | grep -q 'nouveau'; then
+elif lsinitramfs "$initrd" 2>/dev/null | grep 'nouveau' >/dev/null; then
     problems+=("nouveau is in $initrd")
 fi
 
